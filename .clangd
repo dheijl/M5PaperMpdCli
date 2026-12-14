@@ -1,0 +1,19 @@
+# clangd config for the ESP32 (Xtensa) PlatformIO build
+CompileFlags:
+  # GCC-only / ESP-specific flags clang doesn't understand
+  Remove:
+    - -mlongcalls
+    - -mfix-esp32-psram-cache-issue
+    - -mfix-esp32-psram-cache-strategy=*
+    - -mdisable-hardware-atomics
+    - -fstrict-volatile-bitfields
+    - -fno-tree-switch-conversion
+    - -fno-shrink-wrap
+  # don't let clang add the host's /usr/include (glibc) for the xtensa target
+  Add:
+    - -nostdlibinc
+Diagnostics:
+  Suppress:
+    - drv_unknown_argument
+    - drv_unsupported_opt
+    - reserved-user-defined-literal

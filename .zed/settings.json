@@ -1,0 +1,12 @@
+{
+  "lsp": {
+    "clangd": {
+      "binary": {
+        // let clangd ask PlatformIO's Xtensa GCC (ESP32) for its system include paths
+        "arguments": ["--query-driver=**/xtensa-esp32-elf-*"]
+      }
+    }
+  },
+  // clangd formats with the repo's .clang-format (LLVM style)
+  "format_on_save": "on"
+}

@@ -1,0 +1,28 @@
+// Run with "task: spawn" from the command palette. Needs `pio` on the PATH.
+[
+  {
+    "label": "pio: build",
+    "command": "pio run",
+    "save": "all"
+  },
+  {
+    "label": "pio: upload",
+    "command": "pio run -t upload",
+    "save": "all"
+  },
+  {
+    "label": "pio: upload and monitor",
+    "command": "pio run -t upload -t monitor",
+    "save": "all"
+  },
+  {
+    "label": "pio: serial monitor",
+    "command": "pio device monitor"
+  },
+  {
+    // again after changing platformio.ini or adding source files
+    "label": "pio: update compile_commands.json",
+    "command": "pio run -t compiledb",
+    "save": "all"
+  }
+]
