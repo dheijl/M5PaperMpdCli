@@ -19,7 +19,7 @@
 // SOFTWARE.
 
 #include "wifi_utils.h"
-#include "epdfunctions.h"
+#include "ui.h"
 
 #include <M5Unified.h>
 #include <WiFi.h>
@@ -40,7 +40,7 @@ bool start_wifi() {
     // Turn on WiFi
     WiFi.disconnect();
     WiFi.softAPdisconnect(true);
-    epd_print_topline("Connecting wifi...");
+    ui_message("Connecting wifi...");
     WiFi.mode(WIFI_STA);
     auto ap = Config.getNW_CFG();
     WiFi.begin(ap.ssid, ap.psw);
@@ -49,19 +49,19 @@ bool start_wifi() {
     while ((millis() - now) < 10000) {
       if (WiFi.status() == WL_CONNECTED) {
         have_wifi = true;
-        epd_print_topline("Wifi connected");
+        ui_message("Wifi connected");
         return have_wifi;
       }
     }
     stop_wifi();
     vTaskDelay(500);
   }
-  epd_print_topline("NO Wifi connection");
+  ui_message("NO Wifi connection");
   return have_wifi;
 }
 
 void stop_wifi(bool wifi_off) {
   WiFi.disconnect(wifi_off);
-  epd_print_topline("Wifi disconnected");
+  ui_message("Wifi disconnected");
   have_wifi = false;
 }

@@ -20,7 +20,7 @@
 
 #include "config.h"
 
-#include "epdfunctions.h"
+#include "ui.h"
 #include "flash_fs.h"
 #include "sdcard_fs.h"
 #include "utils.h"
@@ -37,9 +37,9 @@ Configuration &Config = config;
 bool Configuration::load_config() {
   if (this->load_SD_config()) {
     if (this->save_FLASH_config()) {
-      epd_print_topline("Configuration saved to FLASH");
+      ui_message("Configuration saved to FLASH");
     } else {
-      epd_print_topline("Error saving to FLASH");
+      ui_message("Error saving to FLASH");
     }
   } else {
     if (!this->load_FLASH_config()) {
@@ -58,7 +58,7 @@ const MPD_PLAYER &Configuration::get_active_mpd() {
   auto null_ip = IPAddress((uint32_t)0);
   // convert .local hostname to ip if needed
   if (!MDNS.begin("m5paper")) {
-    epd_print_topline("MDNS begin failure!");
+    ui_message("MDNS begin failure!");
     return *player;
   }
   if (player->player_ip == NULL) {
@@ -69,19 +69,19 @@ const MPD_PLAYER &Configuration::get_active_mpd() {
       // ESP32 MDNS bug: .local suffix has to be stripped !
       localname.erase(pos, localname.length());
       // for (auto& c : localname) { c = toupper(c); }
-      epd_print_topline("MDNS lookup: " + String(localname.c_str()));
+      ui_message("MDNS lookup: " + String(localname.c_str()));
       ip = MDNS.queryHost(localname.c_str());
     }
     if (ip == null_ip) {
       localname += ".local";
-      epd_print_topline("MDNS lookup: " + String(localname.c_str()));
+      ui_message("MDNS lookup: " + String(localname.c_str()));
       ip = MDNS.queryHost(player->player_hostname);
     }
     if (ip != null_ip) {
-      epd_print_topline("MDNS IP: " + ip.toString());
+      ui_message("MDNS IP: " + ip.toString());
       player->player_ip = strdup(ip.toString().c_str());
     } else {
-      epd_print_topline("MDNS IP: not found");
+      ui_message("MDNS IP: not found");
       player->player_ip = strdup(player->player_hostname);
     }
   }
@@ -95,7 +95,7 @@ const PLAYERS &Configuration::getPlayers() { return this->mpd_players; }
 const FAVOURITES &Configuration::getFavourites() { return this->favourites; }
 
 bool Configuration::load_SD_config() {
-  epd_print_topline("Check SD config");
+  ui_message("Check SD config");
   if (SD_Config::read_wifi(this->nw_cfg) &&
       SD_Config::read_players(this->mpd_players) &&
       SD_Config::read_favourites(this->favourites)) {
@@ -106,7 +106,7 @@ bool Configuration::load_SD_config() {
 }
 
 bool Configuration::load_FLASH_config() {
-  epd_print_topline("Load FLASH config");
+  ui_message("Load FLASH config");
   if (NVS_Config::read_wifi(this->nw_cfg) &&
       NVS_Config::read_players(this->mpd_players) &&
       NVS_Config::read_favourites(this->favourites) &&
@@ -118,7 +118,7 @@ bool Configuration::load_FLASH_config() {
 }
 
 bool Configuration::save_FLASH_config() {
-  epd_print_topline("Save FLASH config");
+  ui_message("Save FLASH config");
   if (NVS_Config::write_wifi(this->nw_cfg) &&
       NVS_Config::write_players(this->mpd_players) &&
       NVS_Config::write_favourites(this->favourites)) {

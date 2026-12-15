@@ -23,7 +23,7 @@
 
 #include "flash_fs.h"
 
-#include "epdfunctions.h"
+#include "ui.h"
 #include "utils.h"
 
 #include <string.h>
@@ -38,7 +38,7 @@ bool NVS_Config::write_wifi(const NETWORK_CFG &nw_cfg) {
   Preferences prefs;
   bool result = false;
   if (!prefs.begin(NVS_WIFI, false)) {
-    epd_print_topline("wifi prefs begin error");
+    ui_message("wifi prefs begin error");
     prefs.end();
     vTaskDelay(2000);
     return result;
@@ -51,7 +51,7 @@ bool NVS_Config::write_wifi(const NETWORK_CFG &nw_cfg) {
   result = prefs.putString("ntp_server", nw_cfg.ntp_server) > 0;
   result = prefs.putString("tz", nw_cfg.tz) > 0;
   if (!result) {
-    epd_print_topline("wifi prefs put error");
+    ui_message("wifi prefs put error");
     vTaskDelay(2000);
   }
   prefs.end();
@@ -61,7 +61,7 @@ bool NVS_Config::write_wifi(const NETWORK_CFG &nw_cfg) {
 bool NVS_Config::read_wifi(NETWORK_CFG &nw_cfg) {
   Preferences prefs;
   if (!prefs.begin(NVS_WIFI, true)) {
-    epd_print_topline("wifi prefs begin error");
+    ui_message("wifi prefs begin error");
     prefs.end();
     vTaskDelay(2000);
     return false;
@@ -73,11 +73,11 @@ bool NVS_Config::read_wifi(NETWORK_CFG &nw_cfg) {
   prefs.end();
   DPRINT(ssid + "|" + psw);
   if (ssid.isEmpty() || psw.isEmpty()) {
-    epd_print_topline("empty wifi prefs!");
+    ui_message("empty wifi prefs!");
     return false;
   }
   if (ntp_server.isEmpty() || tz.isEmpty()) {
-    epd_print_topline("empty NTP prefs!");
+    ui_message("empty NTP prefs!");
     return false;
   }
   nw_cfg.ssid = strdup(ssid.c_str());
@@ -93,7 +93,7 @@ bool NVS_Config::write_players(const PLAYERS &players) {
   Preferences prefs;
   bool result = false;
   if (!prefs.begin(NVS_PLAYERS, false)) {
-    epd_print_topline("players prefs begin error");
+    ui_message("players prefs begin error");
     prefs.end();
     vTaskDelay(2000);
     return result;
@@ -107,7 +107,7 @@ bool NVS_Config::write_players(const PLAYERS &players) {
                   "|" + String(std::to_string(pl->player_port).c_str());
     if (prefs.putString(key.c_str(), data) == 0) {
       result = false;
-      epd_print_topline("players prefs put error");
+      ui_message("players prefs put error");
       vTaskDelay(2000);
       break;
     }
@@ -115,7 +115,7 @@ bool NVS_Config::write_players(const PLAYERS &players) {
     ++i;
   }
   prefs.end();
-  epd_print_topline("Saved " + String(i) + "players");
+  ui_message("Saved " + String(i) + "players");
   return result;
 }
 
@@ -123,7 +123,7 @@ bool NVS_Config::read_players(PLAYERS &players) {
   Preferences prefs;
   bool result = false;
   if (!prefs.begin(NVS_PLAYERS, true)) {
-    epd_print_topline("players prefs begin error");
+    ui_message("players prefs begin error");
     prefs.end();
     vTaskDelay(2000);
     return result;
@@ -143,7 +143,7 @@ bool NVS_Config::read_players(PLAYERS &players) {
         mpd->player_ip = NULL;
         mpd->player_port = stoi(parts[2]);
         players.push_back(mpd);
-        epd_print_topline(String(mpd->player_name) + " " +
+        ui_message(String(mpd->player_name) + " " +
                           String(mpd->player_hostname) + ":" +
                           String(mpd->player_port));
       }
@@ -155,7 +155,7 @@ bool NVS_Config::read_players(PLAYERS &players) {
     result = true;
   }
   prefs.end();
-  epd_print_topline("Loaded " + String(i) + " players");
+  ui_message("Loaded " + String(i) + " players");
   return result;
 }
 
@@ -163,7 +163,7 @@ bool NVS_Config::write_favourites(const FAVOURITES &favourites) {
   Preferences prefs;
   bool result = false;
   if (!prefs.begin("favs", false)) {
-    epd_print_topline("favs prefs begin error");
+    ui_message("favs prefs begin error");
     prefs.end();
     vTaskDelay(2000);
     return result;
@@ -176,7 +176,7 @@ bool NVS_Config::write_favourites(const FAVOURITES &favourites) {
     String data = String(f->fav_name) + "|" + String(f->fav_url);
     if (prefs.putString(key.c_str(), data) == 0) {
       result = false;
-      epd_print_topline("favs prefs put error");
+      ui_message("favs prefs put error");
       vTaskDelay(2000);
       break;
     }
@@ -184,7 +184,7 @@ bool NVS_Config::write_favourites(const FAVOURITES &favourites) {
     ++i;
   }
   prefs.end();
-  epd_print_topline("Saved " + String(i) + "favourites");
+  ui_message("Saved " + String(i) + "favourites");
   return result;
 }
 
@@ -192,7 +192,7 @@ bool NVS_Config::read_favourites(FAVOURITES &favourites) {
   Preferences prefs;
   bool result = false;
   if (!prefs.begin("favs", true)) {
-    epd_print_topline("favs prefs begin error");
+    ui_message("favs prefs begin error");
     prefs.end();
     vTaskDelay(2000);
     return result;
@@ -218,14 +218,14 @@ bool NVS_Config::read_favourites(FAVOURITES &favourites) {
     result = true;
   }
   prefs.end();
-  epd_print_topline("Loaded " + String(favourites.size()) + " favourites");
+  ui_message("Loaded " + String(favourites.size()) + " favourites");
   return result;
 }
 
 void NVS_Config::write_player_index(uint16_t new_pl) {
   Preferences prefs;
   if (!prefs.begin(NVS_CUR_MPD, false)) {
-    epd_print_topline("cur_mpd prefs begin error");
+    ui_message("cur_mpd prefs begin error");
     prefs.end();
     vTaskDelay(2000);
     return;
@@ -234,7 +234,7 @@ void NVS_Config::write_player_index(uint16_t new_pl) {
   Config.set_player_index(new_pl);
   bool result = prefs.putUShort("cur_mpd", new_pl) > 0;
   if (!result) {
-    epd_print_topline("cur_mpd prefs put error");
+    ui_message("cur_mpd prefs put error");
     vTaskDelay(2000);
   }
   prefs.end();
@@ -244,7 +244,7 @@ bool NVS_Config::read_player_index() {
   Preferences prefs;
   if (!prefs.begin(NVS_CUR_MPD, true)) {
     prefs.end();
-    epd_print_topline("No cur_mpd prefs!");
+    ui_message("No cur_mpd prefs!");
     write_player_index(0);
     Config.set_player_index(0);
     return true;

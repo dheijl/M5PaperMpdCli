@@ -20,54 +20,25 @@
 
 #pragma once
 
-#include <M5Unified.h>
+#include <string>
+#include <vector>
 
-#include "config.h"
-#include "epdfunctions.h"
+#include "mpdcli.h"
 
-class SubMenu {
-private:
-  uint16_t x;
-  uint16_t y;
-  uint16_t y_incr;
-  MenuLines lines;
-
-public:
-  SubMenu(uint16_t y_incr) : x(10), y(10) { this->y_incr = y_incr; }
-  ~SubMenu() {
-    for (auto ml = this->lines.begin(); ml != this->lines.end(); ++ml) {
-      delete *ml;
-    }
-    this->lines.clear();
-  }
-  size_t size() { return this->lines.size(); }
-  void reserve(size_t n) { this->lines.reserve(n); }
-  void add_line(const char *line) {
-    this->lines.push_back(new MENULINE{this->x, this->y, line});
-    this->y += this->y_incr;
-  }
-  int display_menu();
-};
-
+// The menu, shown in the main area of the screen. Navigation: rocker up /
+// down moves the selection, pressing the rocker selects. Touch: tap a row to
+// highlight it, tap it again to select it.
 class Menu {
-private:
-  SubMenu MainMenu;
-  SubMenu PlayerMenu;
-  vector<SubMenu *> FavouriteMenus;
-  void toggle_start_stop();
-  void select_player();
-  void select_favourite(int page);
-
 public:
-  static const int MAXLINES = 20;
-  Menu() : MainMenu(40), PlayerMenu(40) {}
-  ~Menu() {
-    for (auto fm = this->FavouriteMenus.begin();
-         fm != this->FavouriteMenus.end(); ++fm) {
-      delete *fm;
-    }
-    this->FavouriteMenus.clear();
-  }
-  void CreateMenus();
-  void Show();
+  // run the menu until an action was done, Close was selected, or nothing
+  // happened for a minute; st: the current player state (for the play/pause
+  // label)
+  void show(const MpdState &st);
+
+private:
+  // returns the selected row, or -1 on time-out
+  int run(const std::string &title, const std::string &page,
+          const std::vector<std::string> &items, int selected, int marked);
+  bool select_player();
+  bool select_favourite(int page);
 };

@@ -21,8 +21,7 @@
 #include <M5Unified.h>
 
 #include "config.h"
-#include "epdfunctions.h"
-#include "mpdcli.h"
+#include "ui.h"
 #include "utils.h"
 
 vector<string> split(const string &s, char delim) {
@@ -37,29 +36,29 @@ vector<string> split(const string &s, char delim) {
   return result;
 }
 
-void shutdown_and_wake() {
+void shutdown_and_wake(bool playing) {
   auto t = M5.Rtc.getTime();
-  // sleep time is adjusted to the next minute or hour
+  // sleep until the next minute (playing), the next 10 minutes (daytime) or
+  // the next hour (nighttime)
   int sleep_time = 60;
-  String sleep_msg = "";
   if (t.hours < 0) {
     // RTC read failed (fields are -1)
-    sleep_msg = "RTC error, sleeping for 1 minute";
-  } else if (mpd.is_playing()) {
-    sleep_msg = "Sleeping for 1 minute";
+  } else if (playing) {
     sleep_time = 60 - t.seconds;
+  } else if (t.hours > 7) {
+    sleep_time = 600 - ((t.minutes % 10) * 60) - t.seconds;
   } else {
-    if (t.hours > 7) {
-      // daytime
-      sleep_msg = "Sleeping for 10 minutes";
-      sleep_time = 600 - ((t.minutes % 10) * 60) - t.seconds;
-    } else {
-      // nighttime
-      sleep_msg = "Sleeping for 1 hour";
-      sleep_time = 3600 - (t.minutes * 60) - t.seconds;
-    }
+    sleep_time = 3600 - (t.minutes * 60) - t.seconds;
   }
-  epd_print_bottomline(sleep_msg);
+  if (t.hours < 0) {
+    ui_hint("RTC error - next update in 1 minute");
+  } else {
+    int wake = t.hours * 60 + t.minutes + (t.seconds + sleep_time) / 60;
+    char buf[48];
+    snprintf(buf, sizeof(buf), "Sleeping - next update at %02d:%02d",
+             (wake / 60) % 24, wake % 60);
+    ui_hint(buf);
+  }
   vTaskDelay(250);
   M5.Power.setExtOutput(false);
   // Sets the RTC timer and an ESP32 timer wakeup, puts the display to sleep and
@@ -70,25 +69,15 @@ void shutdown_and_wake() {
   esp_deep_sleep((uint64_t)(sleep_time + 1) * 1000000ULL);
 }
 
-// battery percentage, see https://github.com/m5stack/M5EPD/issues/48
-static uint bat_percent() {
+int bat_percent() {
   const int32_t BAT_LOW = 3300;
   const int32_t BAT_HIGH = 4350;
   int32_t mv = M5.Power.getBatteryVoltage();
   auto clamped = std::min(std::max(mv, BAT_LOW), BAT_HIGH);
-  auto perc = (float)(clamped - BAT_LOW) / (float)(BAT_HIGH - BAT_LOW) * 100.0f;
-  return (uint)perc;
+  return (clamped - BAT_LOW) * 100 / (BAT_HIGH - BAT_LOW);
 }
 
-bool on_battery() {
-  // compute battery percentage, >= 99% = on usb power, less = on battery
-  return bat_percent() >= 99 ? false : true;
-}
-
-// SHT30 temperature/humidity sensor on the internal I2C bus.
-// M5Unified has no driver for it, so read it directly (single shot, high
-// repeatability).
-static bool read_sht30(float &temp, float &hum) {
+bool read_sht30(float &temp, float &hum) {
   static constexpr uint8_t SHT30_ADDR = 0x44;
   static constexpr uint32_t I2C_FREQ = 100000;
   static constexpr uint8_t cmd[] = {0x24, 0x00}; // no clock stretching
@@ -107,34 +96,4 @@ static bool read_sht30(float &temp, float &hum) {
   temp = -45.0f + 175.0f * raw_t / 65535.0f;
   hum = 100.0f * raw_h / 65535.0f;
   return true;
-}
-
-String get_status() {
-  // heap and psram
-  auto heap = ESP.getFreeHeap() / 1024;
-  auto psram = ESP.getFreePsram() / (1024 * 1024);
-  // temperature and humidity
-  float temp = 0.0f;
-  float hum = 0.0f;
-  read_sht30(temp, hum);
-  // format
-  char stemp[10];
-  char shum[10];
-  dtostrf(temp, 2, 1, stemp);
-  dtostrf(hum, 2, 1, shum);
-  auto bat_perc = bat_percent();
-  return String("B" + String(bat_perc) + "%,H" + String(heap) + "K,R" +
-                String(psram) + "M," + "T" + stemp + "C,H" + shum + "%");
-}
-
-String get_date_time() {
-  m5::rtc_datetime_t dt;
-  if (!M5.Rtc.getDateTime(&dt)) {
-    return String("RTC read error");
-  }
-  char buf[64];
-  snprintf(buf, sizeof(buf), "%04d:%02d:%02d - %02d:%02d:%02d", dt.date.year,
-           dt.date.month, dt.date.date, dt.time.hours, dt.time.minutes,
-           dt.time.seconds);
-  return String(buf);
 }

@@ -26,8 +26,10 @@
 using std::string;
 using std::vector;
 
-void shutdown_and_wake();
-bool on_battery();
-String get_status();
-String get_date_time();
+// sleep until the next update (sooner while playing), then restart
+void shutdown_and_wake(bool playing);
+// battery charge (0 - 100) from the battery voltage
+int bat_percent();
+// SHT30 temperature (C) and relative humidity (%)
+bool read_sht30(float &temp, float &hum);
 vector<string> split(const string &s, char delim);

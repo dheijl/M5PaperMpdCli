@@ -80,6 +80,7 @@ public:
   const FAVOURITES &getFavourites();
   bool load_config();
   void set_player_index(uint16_t new_pl);
+  uint16_t get_player_index() const { return player_index; }
   const MPD_PLAYER &get_active_mpd();
 };
 

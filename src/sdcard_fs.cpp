@@ -20,7 +20,7 @@
 
 #include "config.h"
 
-#include "epdfunctions.h"
+#include "ui.h"
 #include "sdcard_fs.h"
 #include "utils.h"
 
@@ -50,14 +50,14 @@ bool SD_Config::read_wifi(NETWORK_CFG &nw_cfg) {
     SD.end();
     return result;
   }
-  epd_print_topline("SD card present!");
+  ui_message("SD card present!");
   vTaskDelay(50);
-  epd_print_topline("Loading wifi");
+  ui_message("Loading wifi");
   File wifif = SD.open("/wifi.txt", FILE_READ);
   if (wifif) {
     result = parse_wifi_file(wifif, nw_cfg);
   } else {
-    epd_print_topline("error reading wifi.txt");
+    ui_message("error reading wifi.txt");
     vTaskDelay(1000);
   }
   SD.end();
@@ -70,12 +70,12 @@ bool SD_Config::read_players(PLAYERS &players) {
     SD.end();
     return result;
   }
-  epd_print_topline("Loading players");
+  ui_message("Loading players");
   File plf = SD.open("/players.txt", FILE_READ);
   if (plf) {
     result = parse_players_file(plf, players);
   } else {
-    epd_print_topline("error reading players.txt");
+    ui_message("error reading players.txt");
     vTaskDelay(1000);
   }
 
@@ -89,12 +89,12 @@ bool SD_Config::read_favourites(FAVOURITES &favourites) {
     SD.end();
     return result;
   }
-  epd_print_topline("Loading favourites");
+  ui_message("Loading favourites");
   File favf = SD.open("/favs.txt", FILE_READ);
   if (favf) {
     result = parse_favs_file(favf, favourites);
   } else {
-    epd_print_topline("error reading favs.txt");
+    ui_message("error reading favs.txt");
     vTaskDelay(1000);
   }
 
@@ -105,7 +105,7 @@ bool SD_Config::read_favourites(FAVOURITES &favourites) {
 bool SD_Config::parse_wifi_file(File wifif, NETWORK_CFG &nw_cfg) {
   bool have_ntp = false;
   bool have_wifi = false;
-  epd_print_topline("Parsing WiFi ssid/psw");
+  ui_message("Parsing WiFi ssid/psw");
   while (wifif.available()) {
     String line = wifif.readStringUntil('\n');
     line.trim();
@@ -138,7 +138,7 @@ bool SD_Config::parse_wifi_file(File wifif, NETWORK_CFG &nw_cfg) {
 
 bool SD_Config::parse_players_file(File plf, PLAYERS &players) {
   bool result = false;
-  epd_print_topline("Parsing players:");
+  ui_message("Parsing players:");
   while (plf.available() && (players.size() <= 5)) { // max 5 players
     String line = plf.readStringUntil('\n');
     line.trim();
@@ -154,7 +154,7 @@ bool SD_Config::parse_players_file(File plf, PLAYERS &players) {
         mpd->player_ip = NULL;
         mpd->player_port = stoi(parts[2]);
         players.push_back(mpd);
-        epd_print_topline(String(mpd->player_name) + " " +
+        ui_message(String(mpd->player_name) + " " +
                           String(mpd->player_hostname) + ":" +
                           String(mpd->player_port));
       }
@@ -164,14 +164,14 @@ bool SD_Config::parse_players_file(File plf, PLAYERS &players) {
   if (players.size() > 0) {
     result = true;
   } else {
-    epd_print_topline("No players!");
+    ui_message("No players!");
   }
   return result;
 }
 
 bool SD_Config::parse_favs_file(File favf, FAVOURITES &favourites) {
   bool result = false;
-  epd_print_topline("Parsing favourites");
+  ui_message("Parsing favourites");
   while (favf.available() && favourites.size() <= 50) { // max 50
     String line = favf.readStringUntil('\n');
     line.trim();
@@ -189,10 +189,10 @@ bool SD_Config::parse_favs_file(File favf, FAVOURITES &favourites) {
   }
   favf.close();
   if (favourites.size() > 0) {
-    epd_print_topline("Loaded " + String(favourites.size()) + " favourites");
+    ui_message("Loaded " + String(favourites.size()) + " favourites");
     result = true;
   } else {
-    epd_print_topline("No favourites!");
+    ui_message("No favourites!");
   }
   return result;
 }

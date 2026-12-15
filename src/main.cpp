@@ -25,21 +25,33 @@
 #include <time.h>
 
 #include "config.h"
-#include "epdfunctions.h"
 #include "menu.h"
 #include "mpdcli.h"
 #include "synctime.h"
+#include "ui.h"
 #include "utils.h"
 #include "wifi_utils.h"
 
 static Menu menu;
+// the last player state shown
+static MpdState mpd_state;
 
 // 60 seconds WDT
 #define WDT_TIMEOUT 60
 
 static bool restartByRTC = false;
-static bool is_playing = false;
 static int time_out = 0;
+
+// fetch the player state and show it (connects WiFi if needed)
+static void show_mpd_state() {
+  if (start_wifi()) {
+    mpd_state = mpd_fetch_state(Config.get_active_mpd());
+  } else {
+    mpd_state = MpdState();
+    mpd_state.conn = MpdState::Conn::NoWifi;
+  }
+  ui_show_mpd(*Config.getPlayers()[Config.get_player_index()], mpd_state);
+}
 
 void setup() {
   auto cfg = M5.config();
@@ -86,60 +98,57 @@ void setup() {
     esp_task_wdt_init(&wdt_cfg);
   }
   esp_task_wdt_add(NULL); // add current thread to WDT watch
-  // setup EPD canvases
-  epd_init();
+  ui_init();
   // try to load configuration from flash or SD
   while (!Config.load_config()) {
-    epd_print_topline("No NVS-Config or SD-CONFIG");
+    ui_message("No NVS-Config or SD-CONFIG");
     vTaskDelay(200);
     M5.Power.powerOff();
   }
-  epd_print_topline("Config loaded");
+  ui_message("Config loaded");
 
   if (!start_wifi()) {
+    mpd_state.conn = MpdState::Conn::NoWifi;
+    ui_show_mpd(*Config.getPlayers()[Config.get_player_index()], mpd_state);
     vTaskDelay(500);
-    shutdown_and_wake();
+    shutdown_and_wake(false);
   }
   // sync time with NTP if not RTC wake-up
   if (!restartByRTC) {
     sync_time();
   }
 
-  auto res = mpd.show_mpd_status();
-  epd_print_canvas(res);
+  show_mpd_state();
   if (restartByRTC) {
     stop_wifi(true);
-    vTaskDelay(200);
-    epd_print_topline("Power on by RTC timer");
-    vTaskDelay(200);
-    shutdown_and_wake();
+    shutdown_and_wake(mpd_state.is_playing());
   } else {
-    epd_print_topline("Power on by PWR Btn/USB");
-    epd_print_bottomline("Press any button for Menu");
     stop_wifi(false);
-    menu.CreateMenus();
+    ui_hint("Press the rocker or tap for the menu");
   }
 }
 
 void loop() {
-  if (time_out > 60) {
+  if (time_out > 60) { // ~6 seconds without input
     esp_task_wdt_reset();
     stop_wifi(true);
-    shutdown_and_wake();
+    shutdown_and_wake(mpd_state.is_playing());
   }
   M5.update();
-  if (M5.BtnA.wasPressed() || M5.BtnB.wasPressed() || M5.BtnC.wasPressed()) {
+  bool touched = false;
+  for (size_t i = 0; i < M5.Touch.getCount(); ++i) {
+    touched |= M5.Touch.getDetail(i).wasPressed();
+  }
+  if (M5.BtnA.wasPressed() || M5.BtnB.wasPressed() || M5.BtnC.wasPressed() ||
+      touched) {
     esp_task_wdt_reset();
-    epd_print_bottomline("menu activated");
-    menu.Show();
-    start_wifi();
-    vTaskDelay(500);
-    auto res = mpd.show_mpd_status();
-    epd_print_canvas(res);
-    epd_print_bottomline("Press any button for Menu");
+    menu.show(mpd_state);
+    show_mpd_state();
     stop_wifi(false);
+    ui_hint("Press the rocker or tap for the menu");
     time_out = 0;
   }
-  vTaskDelay(100);
+  esp_task_wdt_reset();
+  vTaskDelay(pdMS_TO_TICKS(100));
   time_out++;
 }

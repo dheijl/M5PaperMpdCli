@@ -18,154 +18,171 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+#include "menu.h"
+
 #include <M5Unified.h>
 #include <esp_task_wdt.h>
 
+#include <algorithm>
+
+#include "config.h"
 #include "flash_fs.h"
-#include "menu.h"
-#include "mpdcli.h"
+#include "ui.h"
+#include "wifi_utils.h"
 
-void Menu::toggle_start_stop() { mpd.toggle_mpd_status(); }
+// favourites per page: all rows but the "Back" row
+static constexpr int FAVS_PER_PAGE = UI_MENU_ROWS - 1;
+// close the menu when nothing happens for this long
+static constexpr uint32_t MENU_TIMEOUT_MS = 60 * 1000;
 
-void Menu::select_player() {
-  auto players = Config.getPlayers();
-  int selected = this->PlayerMenu.display_menu();
-  if ((selected >= 0) && (selected < players.size())) {
-    auto pl = players[selected]->player_name;
-    epd_print_bottomline("New player @" + String(pl));
-    Config.set_player_index((uint16_t)selected);
-    NVS_Config::write_player_index(selected);
+static int favourite_pages() {
+  const int nfavs = Config.getFavourites().size();
+  // main menu: play/pause, player, the pages and "Close"
+  return std::min((nfavs + FAVS_PER_PAGE - 1) / FAVS_PER_PAGE,
+                  UI_MENU_ROWS - 3);
+}
+
+// what the play/pause entry does, see mpd_toggle_play()
+static std::string toggle_label(const MpdState &st) {
+  if (!st.ok()) {
+    return "Play / pause";
+  }
+  switch (st.play) {
+  case MpdState::Play::Play:
+    return st.toggle_stops() ? "Stop" : "Pause";
+  case MpdState::Play::Pause:
+    return "Resume";
+  case MpdState::Play::Stop:
+  default:
+    return "Play";
   }
 }
 
-void Menu::select_favourite(int page) {
-  auto favs = Config.getFavourites();
-  auto fav_menu = this->FavouriteMenus[page];
-  int selected = fav_menu->display_menu();
-  if ((selected >= 0) && (selected < fav_menu->size() - 1)) {
-    selected = (page * Menu::MAXLINES) + selected;
-    FAVOURITE &fav = *favs[selected];
-    mpd.play_favourite(fav);
+void Menu::show(const MpdState &st) {
+  const auto &favs = Config.getFavourites();
+  const int npages = favourite_pages();
+  std::vector<std::string> items;
+  items.push_back(toggle_label(st));
+  items.push_back(std::string("Player: ") +
+                  Config.getPlayers()[Config.get_player_index()]->player_name);
+  for (int page = 0; page < npages; page++) {
+    const int from = page * FAVS_PER_PAGE + 1;
+    const int to = std::min<int>(from + FAVS_PER_PAGE - 1, favs.size());
+    items.push_back("Favourites " + std::to_string(from) + " - " +
+                    std::to_string(to));
   }
-}
+  items.push_back("Close");
+  ui_hint("Rocker: up / down, press = select");
 
-void Menu::Show() {
-  int nfavs = Config.getFavourites().size();
-  int npages = (nfavs % Menu::MAXLINES) == 0 ? (nfavs / Menu::MAXLINES)
-                                             : (nfavs / Menu::MAXLINES) + 1;
-  int selected = this->MainMenu.display_menu();
-  if (selected == 0) {
-    this->toggle_start_stop();
-  } else if (selected == 1) {
-    this->select_player();
-  } else if (selected <= (1 + npages)) {
-    this->select_favourite(selected - 2);
-  }
-}
-
-void Menu::CreateMenus() {
-  // main menu
-  DPRINT("Creating MAIN menu");
-  static const constexpr char *mlines[]{
-      "Start/Stop Play", "Select Player", "Favourites 1", "Favourites 2",
-      "Favourites 3",    "Favourites 4",  "Favourites 5", "Return"};
-  auto favs = Config.getFavourites();
-  int nfavs = favs.size();
-  int npages = (nfavs % Menu::MAXLINES) == 0 ? (nfavs / Menu::MAXLINES)
-                                             : (nfavs / Menu::MAXLINES) + 1;
-  npages = min(npages, 5);
-  this->MainMenu.reserve(npages + 3);
-  for (int i = 0; i <= npages + 1; i++) {
-    this->MainMenu.add_line(mlines[i]);
-  }
-  this->MainMenu.add_line(mlines[7]);
-  DPRINT("Main menu lines: " + String(MainMenu.size()));
-  // player menu
-  DPRINT("Creating PLAYER menu");
-  auto players = Config.getPlayers();
-  this->PlayerMenu.reserve(players.size() + 1);
-  for (auto p : players) {
-    this->PlayerMenu.add_line(p->player_name);
-  }
-  this->PlayerMenu.add_line("Return");
-  DPRINT("Player menu lines: " + String(MainMenu.size()));
-  // favourites Menus
-  this->FavouriteMenus.reserve(npages + 1);
-  for (int page = 0; page < npages; ++page) {
-    DPRINT("Creating FAVOURITES menu " + String(page));
-    auto favmenu = new SubMenu(40);
-    favmenu->reserve(11);
-    int ifrom = page * Menu::MAXLINES;
-    int ito = ifrom + Menu::MAXLINES;
-    ito = min(nfavs, ito);
-    for (int i = ifrom; i < ito; i++) {
-      DPRINT("FAV#" + String(i) + ":" + String(favs[i]->fav_name));
-      favmenu->add_line(favs[i]->fav_name);
-    }
-    favmenu->add_line("Return");
-    this->FavouriteMenus.push_back(favmenu);
-    DPRINT("Favourites menu " + String(page) +
-           " lines: " + String(favmenu->size()));
-  }
-  DPRINT("Menus created");
-}
-
-int SubMenu::display_menu() {
   int selected = 0;
-  int oldselected = -1;
-  bool repaint = true;
   while (true) {
-    vTaskDelay(5);
+    selected = this->run("Menu", "", items, selected, -1);
+    if (selected <= -1 || selected == (int)items.size() - 1) {
+      return; // time-out or Close
+    }
+    if (selected == 0) {
+      ui_message("MPD: " + String(items[0].c_str()));
+      if (start_wifi()) {
+        mpd_toggle_play(Config.get_active_mpd());
+      }
+      return;
+    }
+    if (selected == 1) {
+      if (this->select_player()) {
+        return;
+      }
+    } else if (this->select_favourite(selected - 2)) {
+      return;
+    }
+    // Back from a submenu: main menu again
+  }
+}
+
+bool Menu::select_player() {
+  const auto &players = Config.getPlayers();
+  std::vector<std::string> items;
+  for (auto p : players) {
+    items.push_back(p->player_name);
+  }
+  const int current = Config.get_player_index();
+  items.push_back("< Back");
+  int selected = this->run("Player", "", items, current, current);
+  if (selected < 0 || selected >= (int)players.size()) {
+    return false;
+  }
+  ui_message("Player: " + String(players[selected]->player_name));
+  Config.set_player_index((uint16_t)selected);
+  NVS_Config::write_player_index(selected);
+  return true;
+}
+
+bool Menu::select_favourite(int page) {
+  const auto &favs = Config.getFavourites();
+  const int from = page * FAVS_PER_PAGE;
+  const int to = std::min<int>(from + FAVS_PER_PAGE, favs.size());
+  std::vector<std::string> items;
+  for (int i = from; i < to; i++) {
+    items.push_back(favs[i]->fav_name);
+  }
+  items.push_back("< Back");
+  const std::string page_text =
+      std::to_string(page + 1) + " / " + std::to_string(favourite_pages());
+  int selected = this->run("Favourites", page_text, items, 0, -1);
+  if (selected < 0 || selected >= to - from) {
+    return false;
+  }
+  const FAVOURITE &fav = *favs[from + selected];
+  ui_message("Play " + String(fav.fav_name));
+  if (start_wifi()) {
+    mpd_play_favourite(Config.get_active_mpd(), fav);
+  }
+  return true;
+}
+
+int Menu::run(const std::string &title, const std::string &page,
+              const std::vector<std::string> &items, int selected,
+              int marked) {
+  const int n = std::min<int>(items.size(), UI_MENU_ROWS);
+  bool repaint = true;
+  uint32_t last_input = millis();
+  while (millis() - last_input < MENU_TIMEOUT_MS) {
+    esp_task_wdt_reset();
     if (repaint) {
       repaint = false;
-      epd_draw_menu(this->lines, selected);
-      esp_task_wdt_reset();
+      ui_draw_menu(title, page, items, selected, marked);
     }
+    vTaskDelay(pdMS_TO_TICKS(10));
     M5.update();
     if (M5.BtnA.wasPressed()) { // up
-      selected -= 1;
-      if (selected < 0) {
-        selected = this->size() - 1;
-      }
+      selected = (selected + n - 1) % n;
       repaint = true;
-      continue;
-    }
-    if (M5.BtnC.wasPressed()) { // down
-      selected += 1;
-      if (selected > (this->size() - 1)) {
-        selected = 0;
-      }
+    } else if (M5.BtnC.wasPressed()) { // down
+      selected = (selected + 1) % n;
       repaint = true;
-      continue;
-    }
-    if (M5.BtnB.wasPressed()) { // select
+    } else if (M5.BtnB.wasPressed()) { // select
       return selected;
     }
-    // select with touch (M5.update() polls the touch panel)
-    auto count = M5.Touch.getCount();
-    for (size_t i = 0; i < count; ++i) {
+    // touch: the first tap on a row highlights it, a second one selects it
+    for (size_t i = 0; i < M5.Touch.getCount(); ++i) {
       auto det = M5.Touch.getDetail(i);
       if (!det.wasPressed()) {
         continue;
       }
-      esp_task_wdt_reset();
       DPRINT("TOUCH X=" + String(det.x) + ", Y=" + String(det.y));
-      int sel = 0;
-      for (auto ml : this->lines) {
-        if ((det.y >= ml->y + CANVAS_Y) && (det.y <= ml->y + CANVAS_Y + 30)) {
-          DPRINT("TOUCH: sel=" + String(sel));
-          selected = sel;
-          // hack: activate selection with right-hand side touch of selected
-          // menuline
-          if ((oldselected == selected) && (det.x > 270)) {
-            return selected;
-          }
-          oldselected = sel;
-          repaint = true;
-          break;
-        }
-        ++sel;
+      int row = ui_menu_row_at(det.y, n);
+      if (row < 0) {
+        continue;
       }
+      last_input = millis();
+      if (row == selected) {
+        return selected;
+      }
+      selected = row;
+      repaint = true;
+    }
+    if (repaint) {
+      last_input = millis();
     }
   }
+  return -1;
 }
