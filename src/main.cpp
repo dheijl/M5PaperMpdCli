@@ -43,16 +43,32 @@ static int time_out = 0;
 
 void setup() {
   auto cfg = M5.config();
+  // M5Unified only calls Serial.begin() when a baud rate is set
+  cfg.serial_baudrate = 115200;
   // keep the RTC timer flag so we can tell an RTC wake-up from a button/USB
   // power-on
   cfg.disable_rtc_irq = false;
   M5.begin(cfg);
-  // RTC timer flag: powered on by the RTC (on battery),
-  // timer wakeup: woke from deep sleep (on USB power)
-  bool rtc_irq = M5.Rtc.getIRQstatus();
+  // PCF8563 Control_status_2 (0x01): bit0 TIE, bit1 AIE, bit2 TF, bit3 AF.
+  // Like M5EPD did: an RTC wake-up needs the timer flag AND its interrupt
+  // enable. Don't use M5.Rtc.getIRQstatus(): it also counts the alarm flag,
+  // which is often left set, and then every boot looks like an RTC wake-up.
+  uint8_t rtc_ctrl2 = M5.In_I2C.readRegister8(0x51, 0x01, 100000);
+  bool rtc_irq = (rtc_ctrl2 & 0x05) == 0x05;
   M5.Rtc.disableIRQ();
   M5.Rtc.clearIRQ();
-  if (rtc_irq || esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) {
+  // On USB power the ESP32 stays powered while sleeping, so the RTC timer
+  // can only wake it from deep sleep (reset reason DEEPSLEEP). On battery the
+  // power is cut, so an RTC wake-up is a power-on reset with the RTC flag set.
+  // Note: a reset/upload on USB after the still-armed RTC timer expired also
+  // looks like an RTC power-on; that cannot be told apart.
+  auto reset_reason = esp_reset_reason();
+  bool deep_sleep_timer = reset_reason == ESP_RST_DEEPSLEEP &&
+                          esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
+  bool rtc_power_on = reset_reason != ESP_RST_DEEPSLEEP && rtc_irq;
+  DPRINT("reset reason " + String((int)reset_reason) + ", RTC ctrl2 0x" +
+         String(rtc_ctrl2, HEX));
+  if (deep_sleep_timer || rtc_power_on) {
     restartByRTC = true;
     DPRINT("Reboot by RTC");
   } else {
