@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 @dheijl
+# SPDX-License-Identifier: MIT
 """Generate anti-aliased VLW fonts (LovyanGFX / M5GFX / TFT_eSPI "smooth fonts")
 with a European character set from TrueType fonts.
 
