@@ -1,21 +1,22 @@
 # M5PaperMpdCli
 
- Simple WiFi M5Paper MPD client (Arduino) for Moode player or other MPD based players.
+Simple WiFi M5Paper MPD client (Arduino) for Moode player or other MPD based players.
 
- It's basically an "always on" version of my similar M5 Core2 project. The E-paper allows me to keep the display always up-to-date.
+It's basically an "always on" version of my similar M5 Core2 project. The E-paper allows me to keep the display always up-to-date.
 
- It allows you to select a player, toggle player status, and select a favourite from a list using the touch screen.
+It allows you to select a player, toggle player status, and select a favourite from a list using the touch screen.
 
- Continuously shows the currently playing song info (with 1 minute intervals).
+Continuously shows the currently playing song info (with 1 minute intervals).
 
- Lasts many days on a single battery charge.
+Lasts many days on a single battery charge.
+
 ## Screen layout (540 x 960 portrait)
 
-| y (px)    | content                                                                  |
-| --------- | ------------------------------------------------------------------------ |
-| 0 - 56    | date and time of the last update, battery level                          |
+| y (px)    | content                                                                                                                                                       |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 - 56    | date and time of the last update, battery level                                                                                                               |
 | 56 - 880  | now playing: state, player, station or album, title, artist, audio format, progress or queue, MPD errors; temperature, humidity and free memory at the bottom |
-| 880 - 960 | hint: when the next update is due, or how to open the menu; messages     |
+| 880 - 960 | hint: when the next update is due, or how to open the menu; messages                                                                                          |
 
 While starting up, the progress messages (configuration, WiFi, NTP, ...) are
 listed from the top of the screen down. Once the now playing screen is shown,
@@ -72,8 +73,8 @@ The source code is MIT licensed, see `LICENSE`. The fonts in `fonts/` are
 derived from IPAex Gothic and are licensed under the IPA Font License
 Agreement v1.0, see `fonts/licenses/`.
 
-## Old screenshots (before the UI rework)
+## some screenshots
 
-![20231215_151949](https://github.com/dheijl/M5PaperMpdCli/assets/2384545/94f19f52-4d4b-4689-8c02-8dd5ed339294)
-![20231215_152120](https://github.com/dheijl/M5PaperMpdCli/assets/2384545/890692c8-ddb2-4dd4-9b38-dd2e27611f09)
-![20231215_152139](https://github.com/dheijl/M5PaperMpdCli/assets/2384545/56357abb-dde0-453d-80da-2f98a7740b11)
+![playing](docs/20261215_201702.jpg)
+![top menu](docs/20261215_201810.jpg)
+![favourites menu](docs/20261215_201844.jpg)
