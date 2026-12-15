@@ -42,27 +42,11 @@ static int favourite_pages() {
                   UI_MENU_ROWS - 3);
 }
 
-// what the play/pause entry does, see mpd_toggle_play()
-static std::string toggle_label(const MpdState &st) {
-  if (!st.ok()) {
-    return "Play / pause";
-  }
-  switch (st.play) {
-  case MpdState::Play::Play:
-    return st.toggle_stops() ? "Stop" : "Pause";
-  case MpdState::Play::Pause:
-    return "Resume";
-  case MpdState::Play::Stop:
-  default:
-    return "Play";
-  }
-}
-
 void Menu::show(const MpdState &st) {
   const auto &favs = Config.getFavourites();
   const int npages = favourite_pages();
   std::vector<std::string> items;
-  items.push_back(toggle_label(st));
+  items.push_back(st.ok() ? st.toggle_action() : "Play / pause");
   items.push_back(std::string("Player: ") +
                   Config.getPlayers()[Config.get_player_index()]->player_name);
   for (int page = 0; page < npages; page++) {

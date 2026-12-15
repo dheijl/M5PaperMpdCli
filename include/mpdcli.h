@@ -63,6 +63,18 @@ struct MpdState {
   // what toggling does: files are paused, streams are stopped (resuming a
   // paused stream would play stale buffered audio)
   bool toggle_stops() const { return is_stream() || duration <= 0; }
+  // what mpd_toggle_play() does: "Stop", "Pause", "Resume" or "Play"
+  const char *toggle_action() const {
+    switch (play) {
+    case Play::Play:
+      return toggle_stops() ? "Stop" : "Pause";
+    case Play::Pause:
+      return "Resume";
+    case Play::Stop:
+    default:
+      return "Play";
+    }
+  }
   // "44.1 kHz | 24 bit | stereo | 320 kbps | vol 80%", empty if nothing known
   std::string format_description() const;
 };

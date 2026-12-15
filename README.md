@@ -25,10 +25,14 @@ Song texts are word-wrapped (titles up to 4 lines). The now playing screen
 uses a full 16-level grey refresh (which also removes ghosting), menus and
 messages a 16-level refresh without flashing.
 
-## Menu
+## Play / pause and menu
 
-After a power-on with the power button or USB (not after an RTC wake-up), press
-the rocker or tap the screen to open the menu:
+After a power-on with the power button or USB (not after an RTC wake-up):
+
+- tap the outlined state ("Playing", "Paused", "Stopped") at the top to play,
+  pause (files), stop (streams) or resume right away; the state shown then
+  switches, and the footer says what the next tap will do
+- press the rocker or tap anywhere else to open the menu:
 
 - Play / Pause / Stop / Resume: what it does depends on the player state. Files
   are paused, streams are stopped (resuming a paused stream would play stale

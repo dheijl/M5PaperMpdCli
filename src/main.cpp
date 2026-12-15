@@ -99,6 +99,11 @@ void setup() {
   }
   esp_task_wdt_add(NULL); // add current thread to WDT watch
   ui_init();
+  // how we were started, with the values that decided it
+  ui_message(String(restartByRTC ? "Started by the RTC timer"
+                                 : "Started by button / USB") +
+             " (reset " + String((int)reset_reason) + ", RTC 0x" +
+             String(rtc_ctrl2, HEX) + ")");
   // try to load configuration from flash or SD
   while (!Config.load_config()) {
     ui_message("No NVS-Config or SD-CONFIG");
@@ -124,7 +129,7 @@ void setup() {
     shutdown_and_wake(mpd_state.is_playing());
   } else {
     stop_wifi(false);
-    ui_hint("Press the rocker or tap for the menu");
+    ui_input_hint(mpd_state);
   }
 }
 
@@ -136,16 +141,32 @@ void loop() {
   }
   M5.update();
   bool touched = false;
+  bool state_tapped = false;
   for (size_t i = 0; i < M5.Touch.getCount(); ++i) {
-    touched |= M5.Touch.getDetail(i).wasPressed();
+    auto det = M5.Touch.getDetail(i);
+    if (det.wasPressed()) {
+      touched = true;
+      state_tapped |= ui_state_button_hit(mpd_state, det.x, det.y);
+    }
   }
-  if (M5.BtnA.wasPressed() || M5.BtnB.wasPressed() || M5.BtnC.wasPressed() ||
-      touched) {
+  if (state_tapped) {
+    // the state button: play / pause / stop / resume right away
+    esp_task_wdt_reset();
+    ui_message(String("MPD: ") + mpd_state.toggle_action());
+    if (start_wifi()) {
+      mpd_toggle_play(Config.get_active_mpd());
+    }
+    show_mpd_state();
+    stop_wifi(false);
+    ui_input_hint(mpd_state);
+    time_out = 0;
+  } else if (M5.BtnA.wasPressed() || M5.BtnB.wasPressed() ||
+             M5.BtnC.wasPressed() || touched) {
     esp_task_wdt_reset();
     menu.show(mpd_state);
     show_mpd_state();
     stop_wifi(false);
-    ui_hint("Press the rocker or tap for the menu");
+    ui_input_hint(mpd_state);
     time_out = 0;
   }
   esp_task_wdt_reset();

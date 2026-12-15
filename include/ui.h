@@ -51,10 +51,15 @@ void ui_init();
 // progress / status message: a new line of the boot log, or the footer
 // once the now playing screen has been shown
 void ui_message(const String &s);
-// hint (footer)
+// hint (footer), wrapped over 2 lines if needed
 void ui_hint(const String &s);
 // header + now playing + sensors, in a single e-paper refresh
 void ui_show_mpd(const MPD_PLAYER &player, const MpdState &st);
+// footer hint while waiting for input on the now playing screen
+void ui_input_hint(const MpdState &st);
+// true if screen point (x, y) is on the state ("Playing", ...) button of the
+// now playing screen (only a button when the player is reachable)
+bool ui_state_button_hit(const MpdState &st, int32_t x, int32_t y);
 // menu in the main area; selected: highlighted row, marked: row with a
 // "current" dot (-1: none); page: e.g. "2/3" (right of the title)
 void ui_draw_menu(const std::string &title, const std::string &page,

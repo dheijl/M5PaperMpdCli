@@ -411,8 +411,9 @@ void ui_hint(const String &s) {
   set_font(c, font_s());
   c.setTextColor(GREY_DARK);
   c.setTextDatum(top_center);
-  draw_fitted(c, s.c_str(), UI_W / 2, (UI_FOOTER_H - c.fontHeight()) / 2 + 2,
-              TEXT_W);
+  const int lines = text_w(c, s.c_str()) <= TEXT_W ? 1 : 2;
+  draw_wrapped(c, s.c_str(), UI_W / 2,
+               (UI_FOOTER_H - lines * c.fontHeight()) / 2 + 2, TEXT_W, lines);
   push(c, UI_FOOTER_Y, epd_mode_t::epd_text);
 }
 
@@ -631,6 +632,28 @@ static void draw_sensors(M5Canvas &c) {
   draw_text(c, mbuf, X0, y0 + 112);
 }
 
+// the state button (main area coordinates)
+static constexpr int32_t STATE_BTN_Y = 8;
+static constexpr int32_t STATE_BTN_H = 64;
+
+bool ui_state_button_hit(const MpdState &st, int32_t x, int32_t y) {
+  // the whole row, a little slack below the button
+  (void)x;
+  const int32_t rel = y - UI_MAIN_Y;
+  return st.ok() && rel >= 0 && rel < STATE_BTN_Y + STATE_BTN_H + 12;
+}
+
+void ui_input_hint(const MpdState &st) {
+  if (!st.ok()) {
+    ui_hint("Press the rocker or tap for the menu");
+    return;
+  }
+  String action = st.toggle_action();
+  action.toLowerCase();
+  ui_hint(String("Tap \"") + mpd_look(st).label + "\" to " + action +
+          ", the rocker or elsewhere for the menu");
+}
+
 void ui_show_mpd(const MPD_PLAYER &player, const MpdState &st) {
   log_mode = false;
   draw_header();
@@ -639,12 +662,19 @@ void ui_show_mpd(const MPD_PLAYER &player, const MpdState &st) {
   c.fillScreen(PAPER);
   const MpdLook look = mpd_look(st);
 
-  // state: icon and label
+  // state: icon and label; when the player is reachable it is a button
+  // (outlined) that toggles play, see ui_state_button_hit()
   constexpr int32_t ICON = 38;
   draw_icon(c, look.icon, X0, 22, ICON, INK, PAPER);
   set_font(c, font_l());
   c.setTextColor(INK);
   draw_text(c, look.label, X0 + ICON + 18, 16, true);
+  if (st.ok()) {
+    const int32_t w = ICON + 18 + text_w(c, look.label) + 1 + 2 * 14;
+    c.drawRoundRect(X0 - 14, STATE_BTN_Y, w, STATE_BTN_H, 14, GREY);
+    c.drawRoundRect(X0 - 13, STATE_BTN_Y + 1, w - 2, STATE_BTN_H - 2, 13,
+                    GREY);
+  }
 
   // player
   set_font(c, font_s());
