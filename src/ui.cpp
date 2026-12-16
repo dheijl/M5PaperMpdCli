@@ -154,8 +154,11 @@ static void draw_text(M5Canvas &c, const std::string &s, int32_t x, int32_t y,
   }
 }
 
-// draw text at (x, y) using the current datum, cut off with "..." so it is at
-// most max_w pixels wide
+// U+2026 HORIZONTAL ELLIPSIS (the font has the glyph)
+static const char ELLIPSIS[] = "\xE2\x80\xA6";
+
+// draw text at (x, y) using the current datum, cut off with an ellipsis so it
+// is at most max_w pixels wide
 static void draw_fitted(M5Canvas &c, const std::string &text, int32_t x,
                         int32_t y, int32_t max_w, bool bold = false) {
   std::string t = text;
@@ -163,14 +166,14 @@ static void draw_fitted(M5Canvas &c, const std::string &text, int32_t x,
     max_w -= 1;
   }
   if (text_w(c, t) > max_w) {
-    const int32_t dots_w = text_w(c, "...");
+    const int32_t dots_w = text_w(c, ELLIPSIS);
     while (!t.empty() && text_w(c, t) + dots_w > max_w) {
       pop_back_cp(t);
     }
     while (!t.empty() && t.back() == ' ') {
       t.pop_back();
     }
-    t += "...";
+    t += ELLIPSIS;
   }
   draw_text(c, t, x, y, bold);
 }
@@ -181,17 +184,17 @@ static void draw_fitted_front(M5Canvas &c, const std::string &text, int32_t x,
                               int32_t y, int32_t max_w) {
   std::string t = text;
   if (text_w(c, t) > max_w) {
-    const int32_t dots_w = text_w(c, "...");
+    const int32_t dots_w = text_w(c, ELLIPSIS);
     while (!t.empty() && text_w(c, t) + dots_w > max_w) {
       pop_front_cp(t);
     }
-    t = "..." + t;
+    t = ELLIPSIS + t;
   }
   draw_text(c, t, x, y);
 }
 
-// word-wrap text over at most max_lines lines (the last one cut off with
-// "..."), words that don't fit on a line are broken; returns the y below the
+// word-wrap text over at most max_lines lines (the last one cut off with an
+// ellipsis), words that don't fit on a line are broken; returns the y below the
 // last line
 static int32_t draw_wrapped(M5Canvas &c, const std::string &text, int32_t x,
                             int32_t y, int32_t max_w, int max_lines,
