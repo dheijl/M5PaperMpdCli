@@ -54,18 +54,16 @@ void Menu::show(const MpdState &st) {
       }
       return;
     }
-    if (selected == 1) {
-      if (this->select_player()) {
-        return;
-      }
-    } else if (this->select_favourite(selected - 2)) {
-      return;
+    const Sub sub = selected == 1 ? this->select_player()
+                                  : this->select_favourite(selected - 2);
+    if (sub != Sub::Back) {
+      return; // done, or time-out: don't wait another minute in the main menu
     }
     // Back from a submenu: main menu again
   }
 }
 
-bool Menu::select_player() {
+Menu::Sub Menu::select_player() {
   const auto &players = Config.getPlayers();
   std::vector<std::string> items;
   for (auto p : players) {
@@ -74,16 +72,19 @@ bool Menu::select_player() {
   const int current = Config.get_player_index();
   items.push_back("< Back");
   int selected = this->run("Player", "", items, current, current);
-  if (selected < 0 || selected >= (int)players.size()) {
-    return false;
+  if (selected < 0) {
+    return Sub::TimeOut;
+  }
+  if (selected >= (int)players.size()) {
+    return Sub::Back;
   }
   ui_message("Player: " + String(players[selected]->player_name));
   Config.set_player_index((uint16_t)selected);
   NVS_Config::write_player_index(selected);
-  return true;
+  return Sub::Done;
 }
 
-bool Menu::select_favourite(int page) {
+Menu::Sub Menu::select_favourite(int page) {
   const auto &favs = Config.getFavourites();
   const int from = page * FAVS_PER_PAGE;
   const int to = std::min<int>(from + FAVS_PER_PAGE, favs.size());
@@ -95,15 +96,18 @@ bool Menu::select_favourite(int page) {
   const std::string page_text =
       std::to_string(page + 1) + " / " + std::to_string(favourite_pages());
   int selected = this->run("Favourites", page_text, items, 0, -1);
-  if (selected < 0 || selected >= to - from) {
-    return false;
+  if (selected < 0) {
+    return Sub::TimeOut;
+  }
+  if (selected >= to - from) {
+    return Sub::Back;
   }
   const FAVOURITE &fav = *favs[from + selected];
   ui_message("Play " + String(fav.fav_name));
   if (start_wifi()) {
     mpd_play_favourite(Config.get_active_mpd(), fav);
   }
-  return true;
+  return Sub::Done;
 }
 
 int Menu::run(const std::string &title, const std::string &page,

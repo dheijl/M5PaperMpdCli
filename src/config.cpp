@@ -40,9 +40,14 @@ const MPD_PLAYER &Configuration::get_active_mpd() {
   auto player = &*(this->mpd_players[config.player_index]);
   auto null_ip = IPAddress((uint32_t)0);
   // convert .local hostname to ip if needed
-  if (!MDNS.begin("m5paper")) {
-    ui_message("MDNS begin failure!");
-    return *player;
+  // start mDNS once (this is called for every MPD action)
+  static bool mdns_started = false;
+  if (!mdns_started) {
+    if (!MDNS.begin("m5paper")) {
+      ui_message("MDNS begin failure!");
+      return *player;
+    }
+    mdns_started = true;
   }
   if (player->player_ip == NULL) {
     string localname = string(player->player_hostname);

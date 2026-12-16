@@ -27,12 +27,12 @@ bool NVS_Config::write_wifi(const NETWORK_CFG &nw_cfg) {
     return result;
   }
   prefs.clear();
-  result = true;
   DPRINT("wprefs: " + String(nw_cfg.ssid) + "|" + String(nw_cfg.psw));
+  // report a failure of any of them, not just of the last one
   result = prefs.putString("ssid", nw_cfg.ssid) > 0;
-  result = prefs.putString("psw", nw_cfg.psw) > 0;
-  result = prefs.putString("ntp_server", nw_cfg.ntp_server) > 0;
-  result = prefs.putString("tz", nw_cfg.tz) > 0;
+  result = prefs.putString("psw", nw_cfg.psw) > 0 && result;
+  result = prefs.putString("ntp_server", nw_cfg.ntp_server) > 0 && result;
+  result = prefs.putString("tz", nw_cfg.tz) > 0 && result;
   if (!result) {
     ui_message("wifi prefs put error");
     vTaskDelay(2000);
@@ -114,17 +114,23 @@ bool NVS_Config::read_players(PLAYERS &players) {
   int i = 0;
   while (true) {
     string key = std::to_string(i);
+    if (!prefs.isKey(key.c_str())) {
+      break;
+    }
     String pl = prefs.getString(key.c_str());
     if (pl.isEmpty()) {
       break;
     } else {
       vector<string> parts = split(string(pl.c_str()), '|');
-      if (parts.size() == 3) {
+      uint16_t port;
+      if (parts.size() == 3 && !parse_port(parts[2], port)) {
+        ui_message("invalid port: " + pl);
+      } else if (parts.size() == 3) {
         auto mpd = new MPD_PLAYER();
         mpd->player_name = strdup(parts[0].c_str());
         mpd->player_hostname = strdup(parts[1].c_str());
         mpd->player_ip = NULL;
-        mpd->player_port = stoi(parts[2]);
+        mpd->player_port = port;
         players.push_back(mpd);
         ui_message(String(mpd->player_name) + " " +
                           String(mpd->player_hostname) + ":" +
@@ -183,16 +189,20 @@ bool NVS_Config::read_favourites(FAVOURITES &favourites) {
   int i = 0;
   while (true) {
     string key = std::to_string(i);
+    if (!prefs.isKey(key.c_str())) {
+      break;
+    }
     String fav = prefs.getString(key.c_str());
     if (fav.isEmpty()) {
       break;
     }
     DPRINT(fav);
-    vector<string> parts = split(string(fav.c_str()), '|');
-    if (parts.size() == 2) {
+    // name|url, split at the first '|' (the URL may contain one)
+    int sep = fav.indexOf('|');
+    if (sep > 0 && sep + 1 < (int)fav.length()) {
       FAVOURITE *f = new FAVOURITE();
-      f->fav_name = strdup(parts[0].c_str());
-      f->fav_url = strdup(parts[1].c_str());
+      f->fav_name = strdup(fav.substring(0, sep).c_str());
+      f->fav_url = strdup(fav.substring(sep + 1).c_str());
       favourites.push_back(f);
     }
     ++i;

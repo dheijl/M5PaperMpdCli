@@ -122,20 +122,22 @@ bool SD_Config::parse_wifi_file(File wifif, NETWORK_CFG &nw_cfg) {
 bool SD_Config::parse_players_file(File plf, PLAYERS &players) {
   bool result = false;
   ui_message("Parsing players:");
-  while (plf.available() && (players.size() <= 5)) { // max 5 players
+  while (plf.available() && players.size() < 5) { // max 5 players
     String line = plf.readStringUntil('\n');
     line.trim();
     DPRINT(line);
     string pl = line.c_str();
     if (pl.length() > 1) {
       vector<string> parts = split(pl, '|');
-      if (parts.size() == 3) {
+      uint16_t port;
+      if (parts.size() == 3 && !parse_port(parts[2], port)) {
+        ui_message("invalid port: " + line);
+      } else if (parts.size() == 3) {
         MPD_PLAYER *mpd = new MPD_PLAYER();
         mpd->player_name = strdup(parts[0].c_str());
-        string player_name = parts[1];
         mpd->player_hostname = strdup(parts[1].c_str());
         mpd->player_ip = NULL;
-        mpd->player_port = stoi(parts[2]);
+        mpd->player_port = port;
         players.push_back(mpd);
         ui_message(String(mpd->player_name) + " " +
                           String(mpd->player_hostname) + ":" +
@@ -155,19 +157,17 @@ bool SD_Config::parse_players_file(File plf, PLAYERS &players) {
 bool SD_Config::parse_favs_file(File favf, FAVOURITES &favourites) {
   bool result = false;
   ui_message("Parsing favourites");
-  while (favf.available() && favourites.size() <= 50) { // max 50
+  while (favf.available() && favourites.size() < 50) { // max 50
     String line = favf.readStringUntil('\n');
     line.trim();
     DPRINT(line);
-    string fav = line.c_str();
-    if (fav.length() > 1) {
-      vector<string> parts = split(fav, '|');
-      if (parts.size() == 2) {
-        FAVOURITE *f = new FAVOURITE();
-        f->fav_name = strdup(parts[0].c_str());
-        f->fav_url = strdup(parts[1].c_str());
-        favourites.push_back(f);
-      }
+    // name|url, split at the first '|' (the URL may contain one)
+    int sep = line.indexOf('|');
+    if (sep > 0 && sep + 1 < (int)line.length()) {
+      FAVOURITE *f = new FAVOURITE();
+      f->fav_name = strdup(line.substring(0, sep).c_str());
+      f->fav_url = strdup(line.substring(sep + 1).c_str());
+      favourites.push_back(f);
     }
   }
   favf.close();

@@ -22,6 +22,8 @@ private:
   // returns the selected row, or -1 on time-out
   int run(const std::string &title, const std::string &page,
           const std::vector<std::string> &items, int selected, int marked);
-  bool select_player();
-  bool select_favourite(int page);
+  // what a submenu did
+  enum class Sub { Done, Back, TimeOut };
+  Sub select_player();
+  Sub select_favourite(int page);
 };
