@@ -6,22 +6,19 @@ with a European character set from TrueType fonts.
 
 Glyphs come from a primary font. Optionally, code points the primary font
 lacks are taken from a fallback font, scaled so that both have the same
-capital height, and some ranges can be forced to the fallback font (Greek,
-Cyrillic and typographic punctuation, which are full-width in Japanese fonts).
-Typographic punctuation is only included when a fallback font is given.
+capital height, and some ranges can be forced to the fallback font (e.g.
+Greek, Cyrillic and typographic punctuation, which are full-width in Japanese
+fonts).
 
-The MPD fonts of this project are made from IPAex Gothic alone (the design
-of M5GFX's lgfxJapanGothicP_* fonts, which were made from the same TTF at
-72 dpi, so 1 pt = 1 px), so that they are covered by a single license. The UI
-replaces the characters IPAex Gothic lacks (see mpd_substitute() in
-src/ui.cpp).
+The MPD fonts of this project are made from Noto Sans Regular alone, so that
+they are covered by a single license (SIL Open Font License 1.1).
 
 Requirements: Python 3 with freetype-py (pip install freetype-py), and
 Pillow (pip install pillow) for --preview only.
 
 Example (from the project root):
 
-  python3 tools/make_vlw.py --font ipaexg.ttf \\
+  python3 tools/make_vlw.py --font NotoSans-Regular.ttf \\
       --sizes 28 32 40 --name mpd_sans --out fonts --preview /tmp/preview.png
 
 With a fallback font, e.g.:
@@ -43,8 +40,9 @@ import sys
 
 import freetype
 
-# Latin-1 + Latin Extended-A cover all Western, Northern, Central and
-# South-Eastern European languages written in Latin script.
+# Latin-1, Latin Extended-A and Latin Extended Additional (without its
+# Vietnamese part) cover all European languages written in Latin script,
+# including Welsh (ẁ ẃ ẅ ỳ), plus Greek, Cyrillic and typographic punctuation.
 DEFAULT_RANGES = [
     (0x0020, 0x007E),  # ASCII
     (0x00A0, 0x00FF),  # Latin-1 supplement
@@ -53,23 +51,24 @@ DEFAULT_RANGES = [
     (0x0218, 0x021B),  # Romanian S/T with comma below
     (0x02C6, 0x02C7),  # circumflex, caron
     (0x02D8, 0x02DD),  # breve, dot, ring, ogonek, tilde, double acute
-    (0x0384, 0x038A),  # Greek (skipping unassigned code points)
+    (0x0370, 0x0377),  # Greek (skipping unassigned and Coptic code points)
+    (0x037A, 0x037F),
+    (0x0384, 0x038A),
     (0x038C, 0x038C),
     (0x038E, 0x03A1),
-    (0x03A3, 0x03CE),
-    (0x0400, 0x045F),  # Cyrillic
-    (0x20AC, 0x20AC),  # euro
-]
-
-# typographic punctuation: added to the default ranges only with a fallback
-# font (Japanese fonts draw these full-width)
-DEFAULT_PUNCTUATION_RANGES = [
-    (0x2013, 0x2014),  # en/em dash
-    (0x2018, 0x201E),  # quotes
+    (0x03A3, 0x03E1),
+    (0x03F0, 0x03FF),
+    (0x0400, 0x04FF),  # Cyrillic
+    (0x1E00, 0x1E9F),  # Latin Extended Additional, without Vietnamese
+    (0x1EF2, 0x1EF3),  # Y with grave (Welsh)
+    (0x2010, 0x2015),  # hyphens, dashes
+    (0x2018, 0x201F),  # quotes
     (0x2020, 0x2022),  # daggers, bullet
     (0x2026, 0x2026),  # ellipsis
     (0x2030, 0x2030),  # per mille
+    (0x2032, 0x2033),  # primes
     (0x2039, 0x203A),  # single guillemets
+    (0x20AC, 0x20AC),  # euro
     (0x2122, 0x2122),  # trade mark
 ]
 
@@ -191,7 +190,8 @@ def preview(files, path):
         "Café Brel - Ne me quitte pas · Björk · Dvořák: Rusalka",
         "Łódź, Kraków, Gdańsk · Mötley Crüe · Sigur Rós · İstanbul",
         "Willy ClassX — “Live” at Paléis 12 … 44.1 kHz | 24 bit",
-        "Ελληνικά · Русский · Ærøskøbing · ĳsselmeer · Ştefan Ţară",
+        "Ελληνικά · Русский · Ærøskøbing · ĳsselmeer · Ștefan Țară",
+        "Ŵyn ỳ Gŵr · Cân yr Ẃyl · Ẅ ẁ Ỳ · Ґанок · Ḑḩ Ṡ ẞ",
     ]
     rendered = []
     for f in files:
@@ -233,16 +233,14 @@ def main():
     ap.add_argument("--out", default=".", help="output directory")
     ap.add_argument("--ranges", type=parse_ranges,
                     help="hex code point ranges, e.g. 20-7E,A0-17F "
-                         "(default: European set, plus typographic "
-                         "punctuation with --fallback)")
+                         "(default: European set)")
     ap.add_argument("--fallback-ranges", type=parse_ranges,
                     help="ranges always taken from the fallback font "
                          "(default: Greek, Cyrillic, typographic punctuation)")
     ap.add_argument("--preview", help="write a PNG preview of the generated fonts")
     args = ap.parse_args()
 
-    ranges = args.ranges or (
-        DEFAULT_RANGES + (DEFAULT_PUNCTUATION_RANGES if args.fallback else []))
+    ranges = args.ranges or DEFAULT_RANGES
     fallback_ranges = (args.fallback_ranges if args.fallback_ranges is not None
                        else DEFAULT_FALLBACK_RANGES)
     os.makedirs(args.out, exist_ok=True)
