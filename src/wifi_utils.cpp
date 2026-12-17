@@ -18,11 +18,16 @@ bool start_wifi() {
     return true;
   }
   int retries = 5;
+  // nothing to disconnect on the first connect after boot
+  static bool first_connect = true;
 
   while (retries-- > 0 && !have_wifi) {
     // Turn on WiFi
-    WiFi.disconnect();
-    WiFi.softAPdisconnect(true);
+    if (!first_connect) {
+      WiFi.disconnect();
+      WiFi.softAPdisconnect(true);
+    }
+    first_connect = false;
     ui_message("Connecting wifi...");
     WiFi.mode(WIFI_STA);
     auto ap = Config.getNW_CFG();
@@ -35,6 +40,7 @@ bool start_wifi() {
         ui_message("Wifi connected");
         return have_wifi;
       }
+      vTaskDelay(10);
     }
     stop_wifi();
     vTaskDelay(500);
